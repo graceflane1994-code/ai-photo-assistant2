@@ -1,0 +1,2813 @@
+<!DOCTYPE html><html lang="zh-TW"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI個人化拍攝助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 手機容器 */
+        .phone-container {
+            max-width: 430px;
+            width: 100%;
+            height: 100vh;
+            margin: 0 auto;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+        }
+        
+        /* 平板設備適配 */
+        @media (min-width: 768px) and (max-width: 1024px) {
+            .phone-container {
+                max-width: 500px;
+            }
+        }
+
+        /* 狀態欄 */
+        .status-bar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.5rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+
+        /* 頂部導航 */
+        .top-nav {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .back-button {
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0.3rem;
+            display: none;
+        }
+
+        .top-nav.with-back .back-button {
+            display: block;
+        }
+
+        .top-nav h1 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            flex: 1;
+            text-align: center;
+        }
+
+        .top-nav.with-back h1 {
+            text-align: left;
+        }
+
+        /* 主內容區 */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 80px;
+        }
+
+        .page {
+            display: none;
+            animation: fadeIn 0.3s ease;
+            min-height: 100%;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 主頁樣式 */
+        .welcome-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 1.5rem;
+            text-align: center;
+        }
+
+        .welcome-section h2 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome-section p {
+            opacity: 0.9;
+            font-size: 0.95rem;
+        }
+
+        .quick-actions {
+            padding: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #333;
+        }
+
+        .action-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .action-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .action-card:active {
+            transform: scale(0.95);
+            border-color: #667eea;
+        }
+
+        .action-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .action-card h3 {
+            font-size: 1rem;
+            color: #333;
+            margin-bottom: 0.3rem;
+        }
+
+        .action-card p {
+            font-size: 0.8rem;
+            color: #999;
+        }
+
+        .recent-photos {
+            padding: 1.5rem;
+            background: #f8f9fa;
+        }
+
+        .photo-scroll {
+            display: flex;
+            gap: 1rem;
+            overflow-x: auto;
+            padding: 0.5rem 0;
+        }
+
+        .photo-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .photo-item {
+            min-width: 120px;
+            height: 120px;
+            background: linear-gradient(135deg, #e0e7ff, #f3e8ff);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            cursor: pointer;
+        }
+
+        /* AI調色頁面 */
+        .color-grading-section {
+            padding: 1.5rem;
+        }
+
+        .preview-photo {
+            width: 100%;
+            aspect-ratio: 4/5;
+            background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 50%, #e17055 100%);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .preview-overlay {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .style-selector {
+            margin-bottom: 2rem;
+        }
+
+        .style-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .style-option {
+            aspect-ratio: 1;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 3px solid transparent;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .style-option:active {
+            transform: scale(0.95);
+        }
+
+        .style-option.selected {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .style-option.selected::after {
+            content: '✓';
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: #667eea;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+        }
+
+        .style-option.pro-locked {
+            opacity: 0.6;
+            position: relative;
+        }
+
+        .style-option.pro-locked::before {
+            content: '🔒';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            z-index: 1;
+        }
+
+        /* 風格選項背景 */
+        .style-vintage {
+            background: linear-gradient(135deg, #d4a574 0%, #8b6f47 100%);
+        }
+
+        .style-fresh {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        }
+
+        .style-moody {
+            background: linear-gradient(135deg, #434343 0%, #000000 100%);
+        }
+
+        .style-vibrant {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .style-nature {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .style-warm {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        }
+
+        .style-cinematic {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+        }
+
+        .style-pastel {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+        }
+
+        .style-dramatic {
+            background: linear-gradient(135deg, #8e2de2 0%, #4a00e0 100%);
+        }
+
+        .style-icon {
+            font-size: 2rem;
+        }
+
+        .style-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        .intensity-control {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .intensity-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+            color: #333;
+        }
+
+        .intensity-value {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e9ecef;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .primary-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            flex: 1;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .primary-button:active {
+            transform: scale(0.98);
+        }
+
+        .secondary-button {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            flex: 1;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .secondary-button:active {
+            transform: scale(0.98);
+            background: #f8f9fa;
+        }
+
+        /* 姿勢庫頁面 */
+        .pose-library-section {
+            padding: 1.5rem;
+        }
+
+        .pose-categories {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            overflow-x: auto;
+            padding: 0.5rem 0;
+        }
+
+        .pose-categories::-webkit-scrollbar {
+            display: none;
+        }
+
+        .category-tag {
+            background: #f0f0f0;
+            color: #666;
+            padding: 0.5rem 1.2rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .category-tag.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .pose-grid-full {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+
+        .pose-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .pose-card:active {
+            transform: scale(0.95);
+        }
+
+        .pose-illustration {
+            aspect-ratio: 3/4;
+            background: linear-gradient(135deg, #e0e7ff, #f3e8ff);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            position: relative;
+        }
+
+        .pose-figure {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .pose-label {
+            position: absolute;
+            bottom: 0.5rem;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #666;
+            font-weight: 600;
+            padding: 0.3rem;
+            background: rgba(255,255,255,0.9);
+        }
+
+        .pose-detail-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 2rem;
+        }
+
+        .pose-detail-overlay.active {
+            display: flex;
+        }
+
+        .pose-detail-content {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 350px;
+            width: 100%;
+        }
+
+        .pose-detail-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #333;
+        }
+
+        .pose-detail-figure {
+            font-size: 6rem;
+            text-align: center;
+            margin: 1.5rem 0;
+        }
+
+        .pose-tips {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+        }
+
+        .pose-tips h4 {
+            font-size: 0.95rem;
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .pose-tips ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .pose-tips li {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 0.3rem;
+            padding-left: 1.2rem;
+            position: relative;
+        }
+
+        .pose-tips li::before {
+            content: '•';
+            position: absolute;
+            left: 0;
+            color: #667eea;
+        }
+
+        /* 風格測試頁面 */
+        .style-test-section {
+            padding: 1.5rem;
+        }
+
+        .upload-area {
+            background: white;
+            border: 3px dashed #d0d0d0;
+            border-radius: 20px;
+            padding: 3rem 2rem;
+            text-align: center;
+            margin-bottom: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .upload-area.has-image {
+            border-style: solid;
+            border-color: #667eea;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.6;
+        }
+
+        .upload-text {
+            font-size: 1rem;
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-hint {
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .uploaded-images {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .uploaded-image-item {
+            aspect-ratio: 1;
+            background: linear-gradient(135deg, #e0e7ff, #f3e8ff);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .remove-image {
+            position: absolute;
+            top: 0.3rem;
+            right: 0.3rem;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .analysis-result {
+            background: white;
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            margin-bottom: 1.5rem;
+            display: none;
+        }
+
+        .analysis-result.active {
+            display: block;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .analysis-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #333;
+        }
+
+        .style-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .style-tag {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .recommendation-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .recommendation-card h4 {
+            font-size: 0.95rem;
+            color: #667eea;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .recommendation-card p {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        /* ==================== 個人設定頁面 - 統一視覺風格 ==================== */
+        
+        .settings-page-wrapper {
+            background: #f5f5f5;
+            min-height: 100%;
+        }
+
+        /* 個人資訊卡片 */
+        .profile-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 1.5rem;
+            border-radius: 20px;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .profile-card.pro {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .pro-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: rgba(255,255,255,0.3);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 0.4rem 0.9rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .profile-avatar {
+            width: 80px;
+            height: 80px;
+            background: white;
+            border-radius: 50%;
+            margin: 0 auto 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .profile-name {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 0.3rem;
+        }
+
+        .profile-subtitle {
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.9);
+        }
+
+        /* 設定列表 */
+        .settings-list {
+            padding: 0 1.5rem 1.5rem;
+        }
+
+        .settings-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .settings-section-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.8rem;
+            padding: 0 0.5rem;
+        }
+
+        .settings-group {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .setting-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem 1.2rem;
+            gap: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+
+        .setting-item:active {
+            background: #f8f9fa;
+        }
+
+        .setting-item.pro-highlight {
+            background: linear-gradient(90deg, rgba(240, 147, 251, 0.08), rgba(245, 87, 108, 0.05));
+        }
+
+        .setting-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .setting-item.pro-highlight .setting-icon {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+        }
+
+        .setting-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .setting-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.2rem;
+        }
+
+        .setting-desc {
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .setting-arrow {
+            font-size: 1.2rem;
+            color: #ccc;
+            flex-shrink: 0;
+        }
+
+        /* Pro 會員頁面 */
+        .pro-page-section {
+            padding: 0;
+        }
+
+        .pro-hero {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+        }
+
+        .pro-icon {
+            font-size: 3.5rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .pro-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+        }
+
+        .pro-subtitle {
+            font-size: 0.95rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+        }
+
+        .pricing-options {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .price-box {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.2rem 1rem;
+            flex: 1;
+            max-width: 160px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .price-box:active {
+            transform: scale(0.95);
+        }
+
+        .price-box.selected {
+            background: rgba(255,255,255,0.3);
+            border-color: rgba(255,255,255,0.6);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .price-badge {
+            background: rgba(255,215,0,0.9);
+            color: #333;
+            font-size: 0.7rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 10px;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 0.5rem;
+        }
+
+        .price-amount {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.2rem;
+        }
+
+        .price-amount .currency {
+            font-size: 1rem;
+            vertical-align: super;
+        }
+
+        .price-period {
+            font-size: 0.85rem;
+            opacity: 0.9;
+        }
+
+        .price-original {
+            font-size: 0.8rem;
+            text-decoration: line-through;
+            opacity: 0.7;
+            margin-bottom: 0.3rem;
+        }
+
+        .pro-features {
+            padding: 1.5rem 1.2rem;
+        }
+
+        .feature-item {
+            background: white;
+            border-radius: 12px;
+            padding: 1.2rem;
+            margin-bottom: 0.8rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .feature-header {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .feature-icon {
+            font-size: 2rem;
+        }
+
+        .feature-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .feature-desc {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.5;
+            margin-bottom: 0.8rem;
+        }
+
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .feature-list li {
+            padding: 0.4rem 0;
+            padding-left: 1.2rem;
+            position: relative;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .feature-list li::before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            color: #f5576c;
+            font-weight: 700;
+        }
+
+        .subscribe-button {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border: none;
+            padding: 1.1rem;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            width: 100%;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 1.2rem 0;
+        }
+
+        .subscribe-button:active {
+            transform: scale(0.98);
+        }
+
+        /* 社交媒體管理頁面 */
+        .social-media-section {
+            padding: 1.5rem;
+        }
+
+        .platform-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .platform-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .platform-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .platform-logo {
+            font-size: 2.5rem;
+        }
+
+        .platform-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .platform-status {
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .connect-toggle {
+            width: 50px;
+            height: 28px;
+            background: #ddd;
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .connect-toggle.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .connect-toggle::after {
+            content: '';
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s;
+        }
+
+        .connect-toggle.active::after {
+            left: 24px;
+        }
+
+        .platform-details {
+            display: none;
+            padding-top: 1rem;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .platform-details.active {
+            display: block;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        .detail-label {
+            color: #999;
+        }
+
+        .detail-value {
+            color: #333;
+            font-weight: 500;
+        }
+
+        .post-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1rem;
+            width: 100%;
+        }
+
+        /* 自動標籤功能 */
+        .auto-tag-section {
+            padding: 1.5rem;
+        }
+
+        .tag-upload-area {
+            background: white;
+            border: 3px dashed #d0d0d0;
+            border-radius: 20px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 1.5rem;
+            cursor: pointer;
+        }
+
+        .tag-result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            margin-bottom: 1rem;
+        }
+
+        .suggested-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin: 1rem 0;
+        }
+
+        .tag-chip {
+            background: #f0f0f0;
+            color: #666;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .tag-chip.selected {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .tag-input {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+        }
+
+        /* 編輯頁面 */
+        .editor-section {
+            padding: 1.5rem;
+        }
+
+        .style-test-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .style-test-card h3 {
+            font-size: 1.2rem;
+            color: #333;
+            margin-bottom: 1rem;
+        }
+
+        .photo-choices {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.8rem;
+            margin-bottom: 1rem;
+        }
+
+        .choice-item {
+            aspect-ratio: 1;
+            background: linear-gradient(135deg, #e0e7ff, #f3e8ff);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 3px solid transparent;
+        }
+
+        .choice-item:active {
+            transform: scale(0.95);
+        }
+
+        .choice-item.selected {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .progress-bar {
+            background: #e9ecef;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-fill {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            width: 40%;
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            font-size: 0.85rem;
+            color: #666;
+            text-align: center;
+        }
+
+        .pose-library {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .pose-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .pose-item {
+            aspect-ratio: 3/4;
+            background: linear-gradient(135deg, #ffeaa7, #fdcb6e);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .pose-item:active {
+            transform: scale(0.95);
+        }
+
+        /* 底部導航 */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            max-width: 430px;
+            background: white;
+            display: flex;
+            justify-content: space-around;
+            padding: 0.8rem 0;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        
+        @media (min-width: 768px) and (max-width: 1024px) {
+            .bottom-nav {
+                max-width: 500px;
+            }
+        }
+
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.3rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: #999;
+            padding: 0.5rem;
+        }
+
+        .nav-item.active {
+            color: #667eea;
+        }
+
+        .nav-icon {
+            font-size: 1.5rem;
+            transition: all 0.3s;
+        }
+
+        .nav-item.active .nav-icon {
+            transform: scale(1.1);
+        }
+
+        .nav-label {
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        /* 響應式 */
+        @media (min-width: 431px) {
+            body {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: #e5e5e5;
+            }
+        }
+        
+        /* 小螢幕手機優化 */
+        @media (max-width: 375px) {
+            .action-grid {
+                gap: 0.8rem;
+            }
+            
+            .action-card {
+                padding: 1.2rem 0.8rem;
+            }
+            
+            .section-title {
+                font-size: 1rem;
+            }
+        }
+        
+        /* 大螢幕優化 */
+        @media (min-width: 1025px) {
+            .phone-container {
+                border-radius: 30px;
+                overflow: hidden;
+                height: 90vh;
+                margin: 5vh auto;
+            }
+        }
+
+        /* 隱藏的文件輸入 */
+        #fileInput, #tagFileInput {
+            display: none;
+        }
+
+        /* ==================== 載入動畫 ==================== */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-content {
+            background: white;
+            border-radius: 20px;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            max-width: 280px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 1.5rem;
+            position: relative;
+        }
+
+        .spinner-circle {
+            width: 100%;
+            height: 100%;
+            border: 4px solid #f0f0f0;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+
+        .loading-subtext {
+            font-size: 0.9rem;
+            color: #999;
+        }
+
+        .loading-dots {
+            display: inline-block;
+        }
+
+        .loading-dots::after {
+            content: '';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: ''; }
+            40% { content: '.'; }
+            60% { content: '..'; }
+            80%, 100% { content: '...'; }
+        }
+
+        /* 進度指示器（可選） */
+        .loading-progress {
+            width: 100%;
+            height: 3px;
+            background: #f0f0f0;
+            border-radius: 2px;
+            margin-top: 1rem;
+            overflow: hidden;
+        }
+
+        .loading-progress-bar {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            animation: progress 2.5s ease-in-out;
+        }
+
+        @keyframes progress {
+            0% { width: 0%; }
+            20% { width: 30%; }
+            50% { width: 60%; }
+            80% { width: 90%; }
+            100% { width: 100%; }
+        }
+    </style>
+<script src="https://puc.poecdn.net/authenticated_preview_page/syncedState.3f7572448765332f3047.js"></script></head>
+<body>
+    <div class="phone-container">
+        <!-- 狀態欄 -->
+        <div class="status-bar">
+            <span>9:41</span>
+            <span>📶 📡 🔋</span>
+        </div>
+
+        <!-- 頂部導航 -->
+        <div class="top-nav" id="topNav">
+            <div class="back-button" onclick="goBack()">←</div>
+            <h1 id="pageTitle">📸 AI拍攝助手</h1>
+        </div>
+
+        <!-- 主內容區 -->
+        <div class="main-content">
+            <!-- 主頁 -->
+            <div class="page" id="home-page">
+                <div class="welcome-section">
+                    <h2>嗨，準備好拍照了嗎？</h2>
+                    <p>讓AI幫你找到最適合的風格</p>
+                </div>
+
+                <div class="quick-actions">
+                    <h3 class="section-title">快速開始</h3>
+                    <div class="action-grid">
+                        <div class="action-card" onclick="alert('啟動相機功能')">
+                            <div class="action-icon">📷</div>
+                            <h3>開始拍攝</h3>
+                            <p>即時姿勢引導</p>
+                        </div>
+                        <div class="action-card" onclick="openStyleTest()">
+                            <div class="action-icon">🎨</div>
+                            <h3>風格測試</h3>
+                            <p>找到你的風格</p>
+                        </div>
+                        <div class="action-card" onclick="openPoseLibrary()">
+                            <div class="action-icon">💃</div>
+                            <h3>姿勢庫</h3>
+                            <p>15種精選姿勢</p>
+                        </div>
+                        <div class="action-card" onclick="openColorGrading()">
+                            <div class="action-icon">✨</div>
+                            <h3>AI調色</h3>
+                            <p>個人化建議</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="recent-photos">
+                    <h3 class="section-title">最近作品</h3>
+                    <div class="photo-scroll">
+                        <div class="photo-item">🌸</div>
+                        <div class="photo-item">🌺</div>
+                        <div class="photo-item">🌻</div>
+                        <div class="photo-item">🌹</div>
+                        <div class="photo-item">🌷</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI調色頁面 -->
+            <div class="page" id="color-grading-page">
+                <div class="color-grading-section">
+                    <div class="preview-photo">
+                        <div class="preview-overlay">預覽模式</div>
+                        📸
+                    </div>
+
+                    <div class="style-selector">
+                        <h3 class="section-title">選擇調色風格</h3>
+                        <div class="style-grid">
+                            <div class="style-option style-vintage" onclick="selectStyle(this, 'vintage')">
+                                <div class="style-icon">🕰️</div>
+                                <div class="style-name">復古</div>
+                            </div>
+                            <div class="style-option style-fresh" onclick="selectStyle(this, 'fresh')">
+                                <div class="style-icon">🌸</div>
+                                <div class="style-name">清新</div>
+                            </div>
+                            <div class="style-option style-moody" onclick="selectStyle(this, 'moody')">
+                                <div class="style-icon">🌙</div>
+                                <div class="style-name">暗黑</div>
+                            </div>
+                            <div class="style-option style-vibrant" onclick="selectStyle(this, 'vibrant')">
+                                <div class="style-icon">🎨</div>
+                                <div class="style-name">鮮豔</div>
+                            </div>
+                            <div class="style-option style-nature" onclick="selectStyle(this, 'nature')">
+                                <div class="style-icon">🌿</div>
+                                <div class="style-name">自然</div>
+                            </div>
+                            <div class="style-option style-warm" onclick="selectStyle(this, 'warm')">
+                                <div class="style-icon">☀️</div>
+                                <div class="style-name">暖調</div>
+                            </div>
+                            <div class="style-option style-cinematic pro-locked" onclick="showProPrompt()">
+                                <div class="style-icon">🎬</div>
+                                <div class="style-name">電影感</div>
+                            </div>
+                            <div class="style-option style-pastel pro-locked" onclick="showProPrompt()">
+                                <div class="style-icon">🎀</div>
+                                <div class="style-name">粉彩</div>
+                            </div>
+                            <div class="style-option style-dramatic pro-locked" onclick="showProPrompt()">
+                                <div class="style-icon">⚡</div>
+                                <div class="style-name">戲劇性</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="intensity-control">
+                        <div class="intensity-label">
+                            <span>調色強度</span>
+                            <span class="intensity-value" id="intensityValue">50%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="50" class="slider" id="intensitySlider" oninput="updateIntensity(this.value)">
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="secondary-button" onclick="resetStyle()">重置</button>
+                        <button class="primary-button" onclick="applyStyle()">套用風格</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 姿勢庫頁面 -->
+            <div class="page" id="pose-library-page">
+                <div class="pose-library-section">
+                    <div class="pose-categories">
+                        <div class="category-tag active" onclick="filterPoses(this, 'all')">全部</div>
+                        <div class="category-tag" onclick="filterPoses(this, 'portrait')">個人寫真</div>
+                        <div class="category-tag" onclick="filterPoses(this, 'couple')">情侶</div>
+                        <div class="category-tag" onclick="filterPoses(this, 'group')">多人</div>
+                        <div class="category-tag" onclick="filterPoses(this, 'travel')">旅遊</div>
+                    </div>
+
+                    <div class="pose-grid-full" id="poseGrid">
+                        <!-- 姿勢卡片 -->
+                        <div class="pose-card" onclick="showPoseDetail('經典站姿', '🧍', ['保持身體放鬆', '微微側身更顯瘦', '一腳在前一腳在後', '自然垂手或輕撫頭髮'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🧍</div>
+                                <div class="pose-label">經典站姿</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('坐姿優雅', '🪑', ['坐椅子前三分之一', '腿部交叉或併攏', '上身保持挺直', '雙手自然放膝蓋'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🪑</div>
+                                <div class="pose-label">坐姿優雅</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('回眸微笑', '👀', ['身體側向鏡頭', '頭部轉向鏡頭', '眼神看鏡頭', '展現自然笑容'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">👀</div>
+                                <div class="pose-label">回眸微笑</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('手撐下巴', '🤔', ['坐姿或站姿皆可', '手肘支撐桌面或膝蓋', '手掌托住下巴', '展現思考或甜美感'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🤔</div>
+                                <div class="pose-label">手撐下巴</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('側躺姿態', '😌', ['側身躺下', '用手肘支撐頭部', '腿部自然彎曲', '眼神看向鏡頭'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">😌</div>
+                                <div class="pose-label">側躺姿態</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('比心手勢', '🫰', ['雙手比心在胸前', '或單手比心', '搭配甜美笑容', '可以貼近臉部'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🫰</div>
+                                <div class="pose-label">比心手勢</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('跳躍動作', '🤸', ['雙腿跳起離地', '手臂自然擺動', '展現活力感', '連拍效果更佳'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🤸</div>
+                                <div class="pose-label">跳躍動作</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('托腮賣萌', '🥰', ['雙手托腮', '臉部微微前傾', '眼睛看鏡頭', '展現可愛感'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🥰</div>
+                                <div class="pose-label">托腮賣萌</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('背影殺', '🚶', ['背對鏡頭站立', '頭部微轉或不轉', '雙手自然垂放或撥頭髮', '展現意境感'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🚶</div>
+                                <div class="pose-label">背影殺</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('趴姿甜美', '🛌', ['趴在地上或床上', '雙手支撐下巴', '腿部抬起交叉', '展現俏皮感'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🛌</div>
+                                <div class="pose-label">趴姿甜美</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('捧臉微笑', '😊', ['雙手輕捧臉頰', '手指自然張開', '展現甜美笑容', '適合特寫照'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">😊</div>
+                                <div class="pose-label">捧臉微笑</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('扭腰回望', '💃', ['身體微微扭轉', '手放腰間或頭髮', '頭部回望鏡頭', '展現S曲線'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">💃</div>
+                                <div class="pose-label">扭腰回望</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('雙手舉高', '🙌', ['雙手向上舉起', '展現自由感', '可搭配跳躍', '適合戶外拍攝'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🙌</div>
+                                <div class="pose-label">雙手舉高</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('蹲姿俏皮', '🧎', ['蹲下姿態', '一腿在前一腿在後', '手臂自然擺放', '展現活力感'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🧎</div>
+                                <div class="pose-label">蹲姿俏皮</div>
+                            </div>
+                        </div>
+
+                        <div class="pose-card" onclick="showPoseDetail('側身倚靠', '🏛️', ['側身倚靠牆壁或柱子', '一腳交叉在前', '手臂自然垂放', '展現悠閒感'])">
+                            <div class="pose-illustration">
+                                <div class="pose-figure">🏛️</div>
+                                <div class="pose-label">側身倚靠</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 姿勢詳情彈窗 -->
+            <div class="pose-detail-overlay" id="poseDetailOverlay" onclick="closePoseDetail()">
+                <div class="pose-detail-content" onclick="event.stopPropagation()">
+                    <div class="pose-detail-title" id="poseDetailTitle">經典站姿</div>
+                    <div class="pose-detail-figure" id="poseDetailFigure">🧍</div>
+                    <div class="pose-tips">
+                        <h4>📝 拍攝要點</h4>
+                        <ul id="poseDetailTips">
+                            <li>保持身體放鬆</li>
+                            <li>微微側身更顯瘦</li>
+                            <li>一腳在前一腳在後</li>
+                            <li>自然垂手或輕撫頭髮</li>
+                        </ul>
+                    </div>
+                    <button class="primary-button" onclick="closePoseDetail()">知道了</button>
+                </div>
+            </div>
+
+            <!-- 風格測試頁面 -->
+            <div class="page" id="style-test-page">
+                <div class="style-test-section">
+                    <div style="background: white; border-radius: 20px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+                        <h3 style="font-size: 1.2rem; color: #333; margin-bottom: 0.5rem;">📸 風格分析</h3>
+                        <p style="font-size: 0.9rem; color: #666; margin-bottom: 1.5rem;">上傳你喜歡的照片風格，AI會分析並給予個人化建議</p>
+                        
+                        <input type="file" id="fileInput" accept="image/*" multiple="" onchange="handleFileUpload(event)">
+                        
+                        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                            <div class="upload-icon">📤</div>
+                            <div class="upload-text">點擊上傳參考照片</div>
+                            <div class="upload-hint">支援 JPG, PNG 格式，最多5張</div>
+                        </div>
+
+                        <div class="uploaded-images" id="uploadedImages" style="display: none;">
+                            <!-- 動態生成上傳的圖片 -->
+                        </div>
+
+                        <button class="primary-button" id="analyzeButton" onclick="analyzeStyle()" style="display: none;">
+                            開始分析風格
+                        </button>
+                    </div>
+
+                    <div class="analysis-result" id="analysisResult">
+                        <div class="analysis-title">✨ AI 分析結果</div>
+                        
+                        <div style="margin-bottom: 1.5rem;">
+                            <h4 style="font-size: 0.95rem; color: #666; margin-bottom: 0.8rem;">你的風格偏好：</h4>
+                            <div class="style-tags">
+                                <div class="style-tag">清新自然</div>
+                                <div class="style-tag">溫暖色調</div>
+                                <div class="style-tag">明亮通透</div>
+                            </div>
+                        </div>
+
+                        <div class="recommendation-card">
+                            <h4>🎨 建議調色方案</h4>
+                            <p>根據你的偏好，建議使用「清新」或「暖調」風格，並將飽和度調整至 60-70% 之間，可以讓照片更加溫暖明亮。</p>
+                        </div>
+
+                        <div class="recommendation-card">
+                            <h4>📷 建議拍攝環境</h4>
+                            <p>戶外自然光環境最適合你的風格，建議在上午 9-11 點或下午 3-5 點拍攝，避免正午強光。背景選擇簡潔的自然景觀效果最佳。</p>
+                        </div>
+
+                        <div class="recommendation-card">
+                            <h4>💡 構圖建議</h4>
+                            <p>你的風格適合使用三分法構圖，將主體放在畫面的三分之一處。適當留白可以讓照片更有呼吸感，展現清新自然的氛圍。</p>
+                        </div>
+
+                        <button class="primary-button" onclick="applyRecommendations()">
+                            套用建議並開始拍攝
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 個人設定頁面 - 統一視覺風格 -->
+            <div class="page" id="settings-page">
+                <div class="settings-page-wrapper">
+                    <!-- 個人資訊卡片 -->
+                    <div class="profile-card" id="profileCard">
+                        <div class="profile-avatar">👤</div>
+                        <div class="profile-name">我的帳號</div>
+                        <div class="profile-subtitle">讓拍照變得更簡單</div>
+                    </div>
+
+                    <!-- 設定列表 -->
+                    <div class="settings-list">
+                        <!-- Pro 會員（特別突出） -->
+                        <div class="settings-section">
+                            <div class="settings-group">
+                                <div class="setting-item pro-highlight" onclick="openProPage()">
+                                    <div class="setting-icon">👑</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">升級 Pro 會員</div>
+                                        <div class="setting-desc">解鎖所有進階功能</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 個人資料 -->
+                        <div class="settings-section">
+                            <div class="settings-section-title">個人資料</div>
+                            <div class="settings-group">
+                                <div class="setting-item">
+                                    <div class="setting-icon">📝</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">基本資料</div>
+                                        <div class="setting-desc">身高、體型等資訊</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                                <div class="setting-item">
+                                    <div class="setting-icon">🎭</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">風格檔案</div>
+                                        <div class="setting-desc">你的審美偏好分析</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 應用設定 -->
+                        <div class="settings-section">
+                            <div class="settings-section-title">應用設定</div>
+                            <div class="settings-group">
+                                <div class="setting-item">
+                                    <div class="setting-icon">🔔</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">通知設定</div>
+                                        <div class="setting-desc">管理提醒和通知</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                                <div class="setting-item">
+                                    <div class="setting-icon">💾</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">儲存設定</div>
+                                        <div class="setting-desc">照片儲存位置</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                                <div class="setting-item">
+                                    <div class="setting-icon">🌙</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">主題模式</div>
+                                        <div class="setting-desc">淺色 / 深色模式</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 其他 -->
+                        <div class="settings-section">
+                            <div class="settings-section-title">其他</div>
+                            <div class="settings-group">
+                                <div class="setting-item">
+                                    <div class="setting-icon">❓</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">幫助中心</div>
+                                        <div class="setting-desc">使用教學和常見問題</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                                <div class="setting-item" onclick="openAboutPage()">
+                                    <div class="setting-icon">ℹ️</div>
+                                    <div class="setting-content">
+                                        <div class="setting-title">關於我們</div>
+                                        <div class="setting-desc">版本 1.0.0</div>
+                                    </div>
+                                    <div class="setting-arrow">›</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pro 會員頁面 -->
+            <div class="page" id="pro-page">
+                <div class="pro-page-section">
+                    <div class="pro-hero">
+                        <div class="pro-icon">👑</div>
+                        <div class="pro-title">升級 Pro 會員</div>
+                        <div class="pro-subtitle">解鎖專業級拍攝與創作功能</div>
+                        
+                        <div class="pricing-options">
+                            <div class="price-box selected" onclick="selectPlan(this, 'monthly')">
+                                <div class="price-amount"><span class="currency">HK$</span>39</div>
+                                <div class="price-period">每月訂閱</div>
+                            </div>
+                            
+                            <div class="price-box" onclick="selectPlan(this, 'yearly')">
+                                <div class="price-badge">省 HK$69</div>
+                                <div class="price-amount"><span class="currency">HK$</span>399</div>
+                                <div class="price-period">每年訂閱</div>
+                                <div class="price-original">原價 HK$468</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pro-features">
+                        <div class="feature-item">
+                            <div class="feature-header">
+                                <div class="feature-icon">🎨</div>
+                                <div class="feature-title">進階調色風格</div>
+                            </div>
+                            <div class="feature-desc">
+                                除了基礎6種風格，Pro會員可使用更多專業調色選項
+                            </div>
+                            <ul class="feature-list">
+                                <li>電影感風格 - 模擬電影級色彩</li>
+                                <li>粉彩風格 - 柔和夢幻色調</li>
+                                <li>戲劇性風格 - 強烈對比效果</li>
+                                <li>黑白藝術 - 專業單色處理</li>
+                                <li>日系風格 - 清透明亮色調</li>
+                                <li>韓系風格 - 柔和奶油色調</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-item">
+                            <div class="feature-header">
+                                <div class="feature-icon">🏷️</div>
+                                <div class="feature-title">AI 自動標籤</div>
+                            </div>
+                            <div class="feature-desc">
+                                智能分析照片內容，自動生成適合的標籤和文案
+                            </div>
+                            <ul class="feature-list">
+                                <li>自動識別照片主題與氛圍</li>
+                                <li>生成 Instagram 適用標籤</li>
+                                <li>建議貼文文案與表情符號</li>
+                                <li>SEO 友善的關鍵字建議</li>
+                                <li>多語言標籤支援</li>
+                            </ul>
+                            <button class="secondary-button" onclick="openAutoTag()" style="margin-top: 1rem;">
+                                立即體驗
+                            </button>
+                        </div>
+
+                        <div class="feature-item">
+                            <div class="feature-header">
+                                <div class="feature-icon">📱</div>
+                                <div class="feature-title">多平台同步發布</div>
+                            </div>
+                            <div class="feature-desc">
+                                一鍵將作品同步發布到多個社交平台，節省時間
+                            </div>
+                            <ul class="feature-list">
+                                <li>支援 Facebook 粉絲專頁</li>
+                                <li>支援 Instagram 帳號</li>
+                                <li>支援 X (Twitter) 帳號</li>
+                                <li>支援 Pinterest 圖板</li>
+                                <li>自訂每個平台的發布內容</li>
+                                <li>排程發布功能</li>
+                            </ul>
+                            <button class="secondary-button" onclick="openSocialMedia()" style="margin-top: 1rem;">
+                                管理社交帳號
+                            </button>
+                        </div>
+
+                        <div class="feature-item">
+                            <div class="feature-header">
+                                <div class="feature-icon">✨</div>
+                                <div class="feature-title">其他專屬功能</div>
+                            </div>
+                            <ul class="feature-list">
+                                <li>無限照片儲存空間</li>
+                                <li>高解析度匯出（最高 8K）</li>
+                                <li>去除浮水印</li>
+                                <li>優先客服支援</li>
+                                <li>每月新增風格更新</li>
+                                <li>專業攝影教學影片</li>
+                            </ul>
+                        </div>
+
+                        <button class="subscribe-button" onclick="subscribePro()">
+                            立即訂閱 Pro 會員
+                        </button>
+
+                        <p style="text-align: center; color: #999; font-size: 0.85rem; margin-bottom: 2rem;">
+                            隨時可取消訂閱 • 首月享 7 天免費試用
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 社交媒體管理頁面 -->
+            <div class="page" id="social-media-page">
+                <div class="social-media-section">
+                    <div style="background: white; border-radius: 15px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+                        <h3 style="font-size: 1.2rem; color: #333; margin-bottom: 0.5rem;">📱 社交平台管理</h3>
+                        <p style="font-size: 0.9rem; color: #666;">連結你的社交帳號，一鍵發布到多個平台</p>
+                    </div>
+
+                    <div class="platform-card">
+                        <div class="platform-header">
+                            <div class="platform-info">
+                                <div class="platform-logo">📘</div>
+                                <div>
+                                    <div class="platform-name">Facebook</div>
+                                    <div class="platform-status" id="fbStatus">未連結</div>
+                                </div>
+                            </div>
+                            <div class="connect-toggle" id="fbToggle" onclick="togglePlatform('fb')"></div>
+                        </div>
+                        <div class="platform-details" id="fbDetails">
+                            <div class="detail-row">
+                                <span class="detail-label">粉絲專頁</span>
+                                <span class="detail-value">我的攝影工作室</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">追蹤者</span>
+                                <span class="detail-value">12,845</span>
+                            </div>
+                            <button class="post-button">發布到 Facebook</button>
+                        </div>
+                    </div>
+
+                    <div class="platform-card">
+                        <div class="platform-header">
+                            <div class="platform-info">
+                                <div class="platform-logo">📷</div>
+                                <div>
+                                    <div class="platform-name">Instagram</div>
+                                    <div class="platform-status" id="igStatus">未連結</div>
+                                </div>
+                            </div>
+                            <div class="connect-toggle" id="igToggle" onclick="togglePlatform('ig')"></div>
+                        </div>
+                        <div class="platform-details" id="igDetails">
+                            <div class="detail-row">
+                                <span class="detail-label">帳號名稱</span>
+                                <span class="detail-value">@myphoto_studio</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">追蹤者</span>
+                                <span class="detail-value">8,532</span>
+                            </div>
+                            <button class="post-button">發布到 Instagram</button>
+                        </div>
+                    </div>
+
+                    <div class="platform-card">
+                        <div class="platform-header">
+                            <div class="platform-info">
+                                <div class="platform-logo">✖️</div>
+                                <div>
+                                    <div class="platform-name">X (Twitter)</div>
+                                    <div class="platform-status" id="xStatus">未連結</div>
+                                </div>
+                            </div>
+                            <div class="connect-toggle" id="xToggle" onclick="togglePlatform('x')"></div>
+                        </div>
+                        <div class="platform-details" id="xDetails">
+                            <div class="detail-row">
+                                <span class="detail-label">帳號名稱</span>
+                                <span class="detail-value">@PhotoStudio</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">追蹤者</span>
+                                <span class="detail-value">3,241</span>
+                            </div>
+                            <button class="post-button">發布到 X</button>
+                        </div>
+                    </div>
+
+                    <div class="platform-card">
+                        <div class="platform-header">
+                            <div class="platform-info">
+                                <div class="platform-logo">📌</div>
+                                <div>
+                                    <div class="platform-name">Pinterest</div>
+                                    <div class="platform-status" id="pinterestStatus">未連結</div>
+                                </div>
+                            </div>
+                            <div class="connect-toggle" id="pinterestToggle" onclick="togglePlatform('pinterest')"></div>
+                        </div>
+                        <div class="platform-details" id="pinterestDetails">
+                            <div class="detail-row">
+                                <span class="detail-label">圖板名稱</span>
+                                <span class="detail-value">Photography Collection</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">追蹤者</span>
+                                <span class="detail-value">5,678</span>
+                            </div>
+                            <button class="post-button">發布到 Pinterest</button>
+                        </div>
+                    </div>
+
+                    <button class="primary-button" style="margin-top: 1rem;" onclick="postToAll()">
+                        同時發布到所有已連結平台
+                    </button>
+                </div>
+            </div>
+
+            <!-- 關於我們頁面 -->
+            <div class="page" id="about-page">
+                <div class="settings-page-wrapper">
+                    <!-- App 資訊卡片 -->
+                    <div style="background: white; margin: 1.5rem; border-radius: 20px; padding: 2.5rem 1.5rem; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+                        <div style="font-size: 4rem; margin-bottom: 1rem;">📸</div>
+                        <h2 style="font-size: 1.5rem; font-weight: 700; color: #333; margin-bottom: 0.5rem;">AI 拍攝助手</h2>
+                        <p style="font-size: 0.9rem; color: #999; margin-bottom: 0.3rem;">版本 1.0.0</p>
+                        <p style="font-size: 0.85rem; color: #999;">© 2025</p>
+                    </div>
+
+                    <!-- 創作團隊 -->
+                    <div style="padding: 0 1.5rem 1.5rem;">
+                        <div style="margin-bottom: 1.5rem;">
+                            <div style="font-size: 0.85rem; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.8rem; padding: 0 0.5rem;">創作團隊</div>
+                            <div style="background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+                                <div style="display: flex; align-items: center; padding: 1rem 1.2rem; gap: 1rem; border-bottom: 1px solid #f5f5f5;">
+                                    <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">👨‍💻</div>
+                                    <div style="flex: 1;">
+                                        <div style="font-size: 1rem; font-weight: 600; color: #333;">charles.chan</div>
+                                    </div>
+                                </div>
+                                <div style="display: flex; align-items: center; padding: 1rem 1.2rem; gap: 1rem; border-bottom: 1px solid #f5f5f5;">
+                                    <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">👨‍💻</div>
+                                    <div style="flex: 1;">
+                                        <div style="font-size: 1rem; font-weight: 600; color: #333;">lam chun ho</div>
+                                    </div>
+                                </div>
+                                <div style="display: flex; align-items: center; padding: 1rem 1.2rem; gap: 1rem; border-bottom: 1px solid #f5f5f5;">
+                                    <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">👨‍💻</div>
+                                    <div style="flex: 1;">
+                                        <div style="font-size: 1rem; font-weight: 600; color: #333;">guo yon jian</div>
+                                    </div>
+                                </div>
+                                <div style="display: flex; align-items: center; padding: 1rem 1.2rem; gap: 1rem;">
+                                    <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">👨‍💻</div>
+                                    <div style="flex: 1;">
+                                        <div style="font-size: 1rem; font-weight: 600; color: #333;">cheng tin yan</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 課程資訊 -->
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.8rem; padding: 0 0.5rem;">課程資訊</div>
+                            <div style="background: white; border-radius: 15px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center;">
+                                <div style="font-size: 1.1rem; font-weight: 600; color: #667eea; margin-bottom: 0.5rem;">Technology in Society</div>
+                                <div style="font-size: 0.95rem; color: #666; font-weight: 500;">02HUL3001</div>
+                            </div>
+                        </div>
+
+                        <!-- 感謝語 -->
+                        <div style="text-align: center; margin-top: 2rem; padding: 1rem;">
+                            <p style="font-size: 0.85rem; color: #999; line-height: 1.6;">感謝使用 AI 拍攝助手<br>讓科技讓攝影變得更簡單美好</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI 自動標籤頁面 -->
+            <div class="page" id="auto-tag-page">
+                <div class="auto-tag-section">
+                    <div style="background: white; border-radius: 15px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+                        <h3 style="font-size: 1.2rem; color: #333; margin-bottom: 0.5rem;">🏷️ AI 自動標籤</h3>
+                        <p style="font-size: 0.9rem; color: #666; margin-bottom: 1.5rem;">上傳照片，AI 會自動分析並生成適合的標籤和文案</p>
+                        
+                        <input type="file" id="tagFileInput" accept="image/*" onchange="handleTagFileUpload(event)">
+                        
+                        <div class="tag-upload-area" onclick="document.getElementById('tagFileInput').click()">
+                            <div class="upload-icon">🖼️</div>
+                            <div class="upload-text">點擊上傳照片</div>
+                            <div class="upload-hint">AI 將分析照片內容並生成標籤</div>
+                        </div>
+                    </div>
+
+                    <div class="tag-result-card" id="tagResult" style="display: none;">
+                        <h4 style="font-size: 1.1rem; color: #333; margin-bottom: 1rem;">✨ AI 分析結果</h4>
+                        
+                        <div style="margin-bottom: 1.5rem;">
+                            <h5 style="font-size: 0.95rem; color: #666; margin-bottom: 0.8rem;">建議標籤：</h5>
+                            <div class="suggested-tags" id="suggestedTags">
+                                <div class="tag-chip selected">#攝影</div>
+                                <div class="tag-chip selected">#人像攝影</div>
+                                <div class="tag-chip selected">#寫真</div>
+                                <div class="tag-chip">#portrait</div>
+                                <div class="tag-chip">#photography</div>
+                                <div class="tag-chip">#photooftheday</div>
+                                <div class="tag-chip">#instagood</div>
+                                <div class="tag-chip">#beautiful</div>
+                                <div class="tag-chip">#style</div>
+                                <div class="tag-chip">#model</div>
+                                <div class="tag-chip">#fashion</div>
+                                <div class="tag-chip">#selfie</div>
+                            </div>
+                            <p style="font-size: 0.85rem; color: #999;">點擊標籤可選擇或取消</p>
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <h5 style="font-size: 0.95rem; color: #666; margin-bottom: 0.8rem;">建議文案：</h5>
+                            <textarea class="tag-input" rows="4" placeholder="AI 生成的文案將顯示在這裡...">✨ 捕捉每一個美好瞬間
+在光影之間，找到最真實的自己 📸
+
+#攝影 #人像攝影 #寫真 #portrait #photography</textarea>
+                        </div>
+
+                        <div class="action-buttons">
+                            <button class="secondary-button">重新生成</button>
+                            <button class="primary-button">複製文案</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 創作頁面 -->
+            <div class="page" id="create-page">
+                <div class="quick-actions" style="padding-top: 1.5rem;">
+                    <h3 class="section-title">開始創作</h3>
+                    <div class="action-grid">
+                        <div class="action-card" onclick="alert('啟動相機功能')">
+                            <div class="action-icon">📷</div>
+                            <h3>開始拍攝</h3>
+                            <p>即時姿勢引導</p>
+                        </div>
+                        <div class="action-card" onclick="openColorGrading()">
+                            <div class="action-icon">✨</div>
+                            <h3>AI調色</h3>
+                            <p>個人化建議</p>
+                        </div>
+                        <div class="action-card" onclick="openStyleTest()">
+                            <div class="action-icon">🎨</div>
+                            <h3>風格測試</h3>
+                            <p>找到你的風格</p>
+                        </div>
+                        <div class="action-card" onclick="openPoseLibrary()">
+                            <div class="action-icon">💃</div>
+                            <h3>姿勢庫</h3>
+                            <p>15種精選姿勢</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="quick-actions">
+                    <h3 class="section-title">Pro 專屬功能</h3>
+                    <div class="action-grid">
+                        <div class="action-card" onclick="openAutoTag()">
+                            <div class="action-icon">🏷️</div>
+                            <h3>自動標籤</h3>
+                            <p>AI 生成標籤</p>
+                        </div>
+                        <div class="action-card" onclick="openSocialMedia()">
+                            <div class="action-icon">📱</div>
+                            <h3>一鍵發布</h3>
+                            <p>多平台同步</p>
+                        </div>
+                        <div class="action-card" onclick="showProPrompt()">
+                            <div class="action-icon">🎬</div>
+                            <h3>進階濾鏡</h3>
+                            <p>專業調色</p>
+                        </div>
+                        <div class="action-card" onclick="showProPrompt()">
+                            <div class="action-icon">💎</div>
+                            <h3>高清匯出</h3>
+                            <p>最高 8K</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="recent-photos" style="background: white;">
+                    <h3 class="section-title">創作工具</h3>
+                    <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 12px; display: flex; align-items: center; gap: 1rem; cursor: pointer;" onclick="alert('批次編輯功能')">
+                            <div style="font-size: 2rem;">📦</div>
+                            <div>
+                                <div style="font-weight: 600; color: #333; margin-bottom: 0.2rem;">批次編輯</div>
+                                <div style="font-size: 0.85rem; color: #666;">同時處理多張照片</div>
+                            </div>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 12px; display: flex; align-items: center; gap: 1rem; cursor: pointer;" onclick="alert('模板中心功能')">
+                            <div style="font-size: 2rem;">📋</div>
+                            <div>
+                                <div style="font-weight: 600; color: #333; margin-bottom: 0.2rem;">模板中心</div>
+                                <div style="font-size: 0.85rem; color: #666;">使用現成設計模板</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部導航 - 主頁、創作、我的 -->
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchPage('home')">
+                <div class="nav-icon">🏠</div>
+                <div class="nav-label">主頁</div>
+            </div>
+            <div class="nav-item" onclick="switchPage('create')">
+                <div class="nav-icon">✨</div>
+                <div class="nav-label">創作</div>
+            </div>
+            <div class="nav-item" onclick="switchPage('settings')">
+                <div class="nav-icon">👤</div>
+                <div class="nav-label">我的</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 載入動畫遮罩 -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner">
+                <div class="spinner-circle"></div>
+            </div>
+            <div class="loading-text" id="loadingText">AI 分析中</div>
+            <div class="loading-subtext">
+                <span class="loading-dots"></span>
+            </div>
+            <div class="loading-progress">
+                <div class="loading-progress-bar" id="progressBar"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 'home';
+        let selectedStyleData = {
+            style: null,
+            intensity: 50
+        };
+        let uploadedFiles = [];
+        let isPro = false;
+        let selectedPlan = 'monthly';
+
+        // ==================== 載入動畫控制 ====================
+        function showLoading(text = 'AI 分析中') {
+            const overlay = document.getElementById('loadingOverlay');
+            const loadingText = document.getElementById('loadingText');
+            const progressBar = document.getElementById('progressBar');
+            
+            loadingText.textContent = text;
+            overlay.classList.add('active');
+            
+            // 重置進度條動畫
+            progressBar.style.animation = 'none';
+            setTimeout(() => {
+                progressBar.style.animation = 'progress 2.5s ease-in-out';
+            }, 10);
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.remove('active');
+        }
+
+        // 頁面切換功能
+        function switchPage(page) {
+            currentPage = page;
+            
+            // 移除所有頁面的 active 狀態
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+            // 更新標題欄
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.remove('with-back');
+
+            // 添加對應頁面的 active 狀態（順序：主頁、創作、我的）
+            if (page === 'home') {
+                document.getElementById('home-page').classList.add('active');
+                document.querySelectorAll('.nav-item')[0].classList.add('active');
+                pageTitle.textContent = '📸 AI拍攝助手';
+            } else if (page === 'create') {
+                document.getElementById('create-page').classList.add('active');
+                document.querySelectorAll('.nav-item')[1].classList.add('active');
+                pageTitle.textContent = '✨ 創作中心';
+            } else if (page === 'settings') {
+                document.getElementById('settings-page').classList.add('active');
+                document.querySelectorAll('.nav-item')[2].classList.add('active');
+                pageTitle.textContent = '👤 我的';
+            }
+        }
+
+        // 打開AI調色頁面
+        function openColorGrading() {
+            currentPage = 'color-grading';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('color-grading-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = '✨ AI調色';
+        }
+
+        // 打開姿勢庫頁面
+        function openPoseLibrary() {
+            currentPage = 'pose-library';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('pose-library-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = '💃 姿勢庫';
+        }
+
+        // 打開風格測試頁面
+        function openStyleTest() {
+            currentPage = 'style-test';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('style-test-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = '🎨 風格測試';
+        }
+
+        // 打開 Pro 頁面
+        function openProPage() {
+            currentPage = 'pro';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('pro-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = '👑 Pro 會員';
+        }
+
+        // 打開社交媒體管理
+        function openSocialMedia() {
+            currentPage = 'social-media';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('social-media-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = '📱 社交平台';
+        }
+
+        // 打開自動標籤
+        function openAutoTag() {
+            currentPage = 'auto-tag';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('auto-tag-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = '🏷️ 自動標籤';
+        }
+
+        // 打開關於我們
+        function openAboutPage() {
+            currentPage = 'about';
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('about-page').classList.add('active');
+            
+            const topNav = document.getElementById('topNav');
+            const pageTitle = document.getElementById('pageTitle');
+            topNav.classList.add('with-back');
+            pageTitle.textContent = 'ℹ️ 關於我們';
+        }
+
+        // 返回按鈕
+        function goBack() {
+            if (currentPage === 'pro' || currentPage === 'social-media' || currentPage === 'auto-tag' || currentPage === 'about') {
+                switchPage('settings');
+            } else {
+                switchPage('home');
+            }
+        }
+
+        // 選擇方案
+        function selectPlan(element, plan) {
+            document.querySelectorAll('.price-box').forEach(box => {
+                box.classList.remove('selected');
+            });
+            element.classList.add('selected');
+            selectedPlan = plan;
+        }
+
+        // 選擇風格
+        function selectStyle(element, style) {
+            // 移除其他選項的選中狀態
+            document.querySelectorAll('.style-option').forEach(item => {
+                item.classList.remove('selected');
+            });
+            // 添加當前選項的選中狀態
+            element.classList.add('selected');
+            selectedStyleData.style = style;
+
+            // 根據風格更改預覽照片的背景
+            const previewPhoto = document.querySelector('.preview-photo');
+            const gradients = {
+                vintage: 'linear-gradient(135deg, #d4a574 0%, #8b6f47 100%)',
+                fresh: 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)',
+                moody: 'linear-gradient(135deg, #434343 0%, #000000 100%)',
+                vibrant: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                nature: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+                warm: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+                cinematic: 'linear-gradient(135deg, #2c3e50 0%, #34495e 100%)',
+                pastel: 'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
+                dramatic: 'linear-gradient(135deg, #8e2de2 0%, #4a00e0 100%)'
+            };
+            previewPhoto.style.background = gradients[style];
+        }
+
+        // 顯示 Pro 提示
+        function showProPrompt() {
+            if (confirm('此風格為 Pro 會員專屬功能。是否前往升級？')) {
+                openProPage();
+            }
+        }
+
+        // 更新強度
+        function updateIntensity(value) {
+            document.getElementById('intensityValue').textContent = value + '%';
+            selectedStyleData.intensity = value;
+        }
+
+        // 重置風格
+        function resetStyle() {
+            document.querySelectorAll('.style-option').forEach(item => {
+                item.classList.remove('selected');
+            });
+            document.getElementById('intensitySlider').value = 50;
+            document.getElementById('intensityValue').textContent = '50%';
+            
+            const previewPhoto = document.querySelector('.preview-photo');
+            previewPhoto.style.background = 'linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 50%, #e17055 100%)';
+            
+            selectedStyleData = {
+                style: null,
+                intensity: 50
+            };
+        }
+
+        // 套用風格
+        function applyStyle() {
+            if (selectedStyleData.style) {
+                // 顯示載入動畫
+                showLoading('AI 處理中');
+                
+                // 模擬處理過程（2 秒）
+                setTimeout(() => {
+                    hideLoading();
+                    alert(`已套用 ${selectedStyleData.style} 風格，強度: ${selectedStyleData.intensity}%`);
+                    switchPage('home');
+                }, 2000);
+            } else {
+                alert('請先選擇一個風格');
+            }
+        }
+
+        // 姿勢庫分類篩選
+        function filterPoses(element, category) {
+            // 更新分類標籤樣式
+            document.querySelectorAll('.category-tag').forEach(tag => {
+                tag.classList.remove('active');
+            });
+            element.classList.add('active');
+            
+            console.log('篩選分類:', category);
+        }
+
+        // 顯示姿勢詳情
+        function showPoseDetail(title, figure, tips) {
+            document.getElementById('poseDetailTitle').textContent = title;
+            document.getElementById('poseDetailFigure').textContent = figure;
+            
+            const tipsList = document.getElementById('poseDetailTips');
+            tipsList.innerHTML = '';
+            tips.forEach(tip => {
+                const li = document.createElement('li');
+                li.textContent = tip;
+                tipsList.appendChild(li);
+            });
+            
+            document.getElementById('poseDetailOverlay').classList.add('active');
+        }
+
+        // 關閉姿勢詳情
+        function closePoseDetail() {
+            document.getElementById('poseDetailOverlay').classList.remove('active');
+        }
+
+        // 處理文件上傳
+        function handleFileUpload(event) {
+            const files = Array.from(event.target.files);
+            if (uploadedFiles.length + files.length > 5) {
+                alert('最多只能上傳5張照片');
+                return;
+            }
+
+            uploadedFiles = uploadedFiles.concat(files);
+            displayUploadedImages();
+        }
+
+        // 顯示已上傳的圖片
+        function displayUploadedImages() {
+            const uploadedImagesDiv = document.getElementById('uploadedImages');
+            const uploadArea = document.getElementById('uploadArea');
+            const analyzeButton = document.getElementById('analyzeButton');
+
+            if (uploadedFiles.length > 0) {
+                uploadArea.style.display = 'none';
+                uploadedImagesDiv.style.display = 'grid';
+                analyzeButton.style.display = 'block';
+
+                uploadedImagesDiv.innerHTML = '';
+                const emojis = ['🌸', '🌺', '🌻', '🌹', '🌷'];
+                uploadedFiles.forEach((file, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'uploaded-image-item';
+                    div.innerHTML = `
+                        ${emojis[index % emojis.length]}
+                        <div class="remove-image" onclick="removeImage(${index})">×</div>
+                    `;
+                    uploadedImagesDiv.appendChild(div);
+                });
+            } else {
+                uploadArea.style.display = 'flex';
+                uploadedImagesDiv.style.display = 'none';
+                analyzeButton.style.display = 'none';
+            }
+        }
+
+        // 移除圖片
+        function removeImage(index) {
+            uploadedFiles.splice(index, 1);
+            displayUploadedImages();
+        }
+
+        // 分析風格
+        function analyzeStyle() {
+            if (uploadedFiles.length === 0) {
+                alert('請先上傳照片');
+                return;
+            }
+
+            // 顯示載入動畫
+            showLoading('AI 分析中');
+
+            // 模擬 AI 分析過程（2.5 秒）
+            setTimeout(() => {
+                hideLoading();
+                
+                // 顯示分析結果
+                setTimeout(() => {
+                    document.getElementById('analysisResult').classList.add('active');
+                    document.getElementById('analysisResult').scrollIntoView({ behavior: 'smooth' });
+                }, 300);
+            }, 2500);
+        }
+
+        // 套用建議
+        function applyRecommendations() {
+            alert('已將建議套用至你的拍攝設定！');
+            switchPage('home');
+        }
+
+        // 風格測試選擇功能
+        function selectChoice(element) {
+            element.parentElement.querySelectorAll('.choice-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            element.classList.add('selected');
+        }
+
+        // 訂閱 Pro
+        function subscribePro() {
+            const planText = selectedPlan === 'monthly' ? 'HK$39/月' : 'HK$399/年';
+            if (confirm(`確定要訂閱 Pro 會員（${planText}）嗎？首月享 7 天免費試用。`)) {
+                isPro = true;
+                const profileCard = document.getElementById('profileCard');
+                profileCard.classList.add('pro');
+                profileCard.innerHTML = `
+                    <div class="pro-badge">PRO</div>
+                    <div class="profile-avatar">👤</div>
+                    <div class="profile-name">我的帳號</div>
+                    <div class="profile-subtitle">Pro 會員 • 專業攝影師</div>
+                `;
+                alert('恭喜！你已成為 Pro 會員 🎉\n所有進階功能已解鎖！');
+                switchPage('settings');
+            }
+        }
+
+        // 切換平台連接
+        function togglePlatform(platform) {
+            const toggle = document.getElementById(platform + 'Toggle');
+            const status = document.getElementById(platform + 'Status');
+            const details = document.getElementById(platform + 'Details');
+            
+            if (toggle.classList.contains('active')) {
+                toggle.classList.remove('active');
+                status.textContent = '未連結';
+                details.classList.remove('active');
+            } else {
+                toggle.classList.add('active');
+                status.textContent = '已連結';
+                details.classList.add('active');
+            }
+        }
+
+        // 發布到所有平台
+        function postToAll() {
+            const connectedPlatforms = [];
+            if (document.getElementById('fbToggle').classList.contains('active')) connectedPlatforms.push('Facebook');
+            if (document.getElementById('igToggle').classList.contains('active')) connectedPlatforms.push('Instagram');
+            if (document.getElementById('xToggle').classList.contains('active')) connectedPlatforms.push('X');
+            if (document.getElementById('pinterestToggle').classList.contains('active')) connectedPlatforms.push('Pinterest');
+            
+            if (connectedPlatforms.length === 0) {
+                alert('請先連結至少一個社交平台');
+            } else {
+                alert('已成功發布到：\n' + connectedPlatforms.join('、'));
+            }
+        }
+
+        // 處理標籤文件上傳
+        function handleTagFileUpload(event) {
+            if (event.target.files.length > 0) {
+                // 顯示載入動畫
+                showLoading('AI 生成標籤中');
+                
+                // 模擬 AI 處理過程（2.5 秒）
+                setTimeout(() => {
+                    hideLoading();
+                    
+                    // 顯示結果
+                    setTimeout(() => {
+                        document.getElementById('tagResult').style.display = 'block';
+                        document.getElementById('tagResult').scrollIntoView({ behavior: 'smooth' });
+                    }, 300);
+                }, 2500);
+            }
+        }
+
+        // 標籤選擇
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('tag-chip')) {
+                e.target.classList.toggle('selected');
+            }
+        });
+    </script>
+
+
+</body></html>
